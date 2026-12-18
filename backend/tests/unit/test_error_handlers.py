@@ -15,6 +15,7 @@ from app.core.exceptions import (
     ConflictError,
     DomainValidationError,
     NotFoundError,
+    SolverBusyError,
 )
 from app.main import create_app
 
@@ -52,6 +53,10 @@ def _probe_router() -> APIRouter:
     @router.get("/structured-http")
     def structured_http() -> None:
         raise HTTPException(status_code=400, detail={"field": "x"})
+
+    @router.get("/busy")
+    def busy() -> None:
+        raise SolverBusyError(retry_after_seconds=10)
 
     @router.get("/typed")
     def typed(n: int) -> dict[str, int]:
@@ -177,3 +182,15 @@ def test_openapi_documents_error_envelope(probe_client: TestClient) -> None:
         ref = responses[status]["content"]["application/json"]["schema"]["$ref"]
         assert ref == "#/components/schemas/ErrorResponse"
     assert "HTTPValidationError" not in schema["components"]["schemas"]
+
+
+def test_solver_busy_is_a_retryable_503(probe_client: TestClient) -> None:
+    response = probe_client.get("/api/v1/probe/busy")
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "10"
+    assert _error(response) == {
+        "code": "solver_busy",
+        "message": "The optimizer is busy. Please try again shortly.",
+        "details": {"retry_after_seconds": 10},
+    }

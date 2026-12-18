@@ -1,7 +1,8 @@
 """Engine, connection policy, session and metadata behaviour.
 
 Tables used here are defined on a private ``MetaData``, never on
-``Base.metadata``: no domain models exist yet and tests must not add any.
+``Base.metadata``, so these tests stay independent of the domain models
+(which are covered by ``test_model_schema.py`` and ``test_model_constraints.py``).
 """
 
 from collections.abc import Iterator
@@ -197,8 +198,3 @@ def test_naming_convention_produces_deterministic_names(engine: Engine) -> None:
     assert "CONSTRAINT pk_parent PRIMARY KEY" in ddl
     assert "CONSTRAINT uq_parent_name UNIQUE" in ddl
     assert "CONSTRAINT fk_child_parent_id_parent FOREIGN KEY" in ddl
-
-
-def test_no_domain_tables_are_registered_yet() -> None:
-    # P0.4 boundary: Base exists, but no ORM models have been defined.
-    assert Base.metadata.tables == {}

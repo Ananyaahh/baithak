@@ -22,6 +22,7 @@ from app.api.routes.health import build_health_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import build_engine, build_session_factory
+from app.services.solver_limits import SolverLimits, SolveSlots
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,8 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     app.state.settings = settings
     app.state.engine = app_engine
     app.state.session_factory = build_session_factory(app_engine)
+    # Per-process concurrent-solve limit (BR-LIM-3); used by optimization requests.
+    app.state.solve_slots = SolveSlots(SolverLimits.from_settings(settings))
 
     register_exception_handlers(app)
     # Operational endpoints stay outside the versioned business API.

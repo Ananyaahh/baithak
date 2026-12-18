@@ -24,12 +24,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.engine import Connection
 
+import app.models  # noqa: F401  (registers every domain table on Base.metadata)
 from app.core.config import get_settings
 from app.db import migration as db_migration
 from app.db.base import Base
-
-# Domain model modules must be imported here once they exist, so that their
-# tables are registered on Base.metadata for autogenerate.
 
 config = context.config
 

@@ -81,6 +81,9 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["^venv\\.bak/", "^\\.venv/"]
+# Test directories have no __init__.py; map files to modules by path so
+# tests/conftest.py and tests/integration/conftest.py do not collide.
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 # OR-Tools ships no complete type information.

@@ -16,6 +16,27 @@ from app.db.session import build_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
+INITIAL_REVISION = "a7f4cfa05858"
+DOMAIN_TABLES = {
+    "organizers",
+    "events",
+    "venues",
+    "zones",
+    "venue_tables",
+    "guests",
+    "households",
+    "household_members",
+    "guest_preferences",
+    "seating_constraints",
+    "input_snapshots",
+    "optimization_runs",
+    "optimization_run_baselines",
+    "seating_plans",
+    "assignments",
+    "plan_metrics",
+    "plan_publications",
+    "gamification_achievements",
+}
 
 
 def _alembic_config(url: str | None = None, stdout: io.StringIO | None = None) -> Config:
@@ -48,19 +69,22 @@ def test_script_directory_is_found_from_any_working_directory() -> None:
     assert Path(script.versions) == BACKEND_DIR / "alembic" / "versions"
 
 
-def test_no_migration_revisions_exist_yet() -> None:
+def test_single_initial_revision() -> None:
     script = ScriptDirectory.from_config(_alembic_config())
 
-    assert list(script.walk_revisions()) == []
+    revisions = list(script.walk_revisions())
+
+    assert [r.revision for r in revisions] == [INITIAL_REVISION]
+    assert revisions[0].down_revision is None
 
 
-def test_upgrade_head_on_empty_database(tmp_path: Path) -> None:
+def test_upgrade_head_creates_the_domain_schema(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'empty.db'}"
 
     command.upgrade(_alembic_config(url), "head")
 
     assert (tmp_path / "empty.db").exists()
-    assert _tables(url) <= {"alembic_version"}  # no domain tables yet
+    assert _tables(url) == DOMAIN_TABLES | {"alembic_version"}
 
 
 def test_metadata_and_empty_database_are_in_sync(tmp_path: Path) -> None:
@@ -72,12 +96,26 @@ def test_metadata_and_empty_database_are_in_sync(tmp_path: Path) -> None:
     command.check(config)
 
 
-def test_downgrade_base_on_empty_database(tmp_path: Path) -> None:
+def test_downgrade_base_removes_the_domain_schema(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'down.db'}"
     config = _alembic_config(url)
     command.upgrade(config, "head")
 
     command.downgrade(config, "base")
+
+    assert _tables(url) == {"alembic_version"}
+
+
+def test_upgrade_downgrade_upgrade_round_trip(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'roundtrip.db'}"
+    config = _alembic_config(url)
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
+
+    assert _tables(url) == DOMAIN_TABLES | {"alembic_version"}
+    command.check(config)
 
 
 def test_uses_application_settings_when_no_url_is_configured(

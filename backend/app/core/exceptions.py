@@ -38,3 +38,32 @@ class DomainValidationError(BaithakError):
     """Input is well-formed but violates a business rule."""
 
     code = "domain_validation_error"
+
+
+class SolverInternalError(BaithakError):
+    """The optimization engine was misused or produced an invalid result.
+
+    This is a defect in Baithak (malformed solver input, an invalid CP-SAT
+    model, or a solution that fails independent verification), never an
+    expected outcome such as an infeasible seating problem (BR-SOL-5). The API
+    reports it as a generic internal error.
+    """
+
+    code = "solver_internal_error"
+
+
+class SolverBusyError(BaithakError):
+    """Every solver slot of this process is in use (BR-LIM-3, D30).
+
+    Retryable: the API answers 503 with a ``Retry-After`` header. Raised
+    before anything is written, so retrying is always safe.
+    """
+
+    code = "solver_busy"
+
+    def __init__(self, *, retry_after_seconds: int) -> None:
+        super().__init__(
+            "The optimizer is busy. Please try again shortly.",
+            details={"retry_after_seconds": retry_after_seconds},
+        )
+        self.retry_after_seconds = retry_after_seconds

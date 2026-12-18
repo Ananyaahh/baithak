@@ -18,6 +18,7 @@ code                           status  raised by
 ``not_found``                  404     ``NotFoundError`` or an unknown route
 ``conflict``                   409     ``ConflictError``
 ``domain_validation_error``    422     ``DomainValidationError``
+``solver_busy``                503     ``SolverBusyError`` (with ``Retry-After``)
 ``request_validation_error``   422     FastAPI request parsing/validation
 ``method_not_allowed``         405     unsupported HTTP method on a route
 ``http_error``                 varies  any other ``HTTPException``
@@ -25,6 +26,8 @@ code                           status  raised by
 =============================  ======  ==========================================
 
 Internal errors never expose exception messages or tracebacks to clients.
+Only *unmapped* application errors become ``internal_error``; a deliberately
+mapped server-side status (503 ``solver_busy``) is reported as itself.
 """
 
 import logging
@@ -44,6 +47,7 @@ from app.core.exceptions import (
     ConflictError,
     DomainValidationError,
     NotFoundError,
+    SolverBusyError,
 )
 
 logger = logging.getLogger(__name__)
@@ -54,6 +58,7 @@ _STATUS_BY_ERROR: dict[type[BaithakError], int] = {
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,
     DomainValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    SolverBusyError: HTTPStatus.SERVICE_UNAVAILABLE,
 }
 
 _CODE_BY_HTTP_STATUS: dict[int, str] = {
@@ -105,25 +110,31 @@ def error_response(
     )
 
 
-def _status_for(exc: BaithakError) -> int:
+def _status_for(exc: BaithakError) -> int | None:
+    """The mapped status, or None for an unmapped (internal) error."""
     for error_type in type(exc).__mro__:
         if error_type in _STATUS_BY_ERROR:
             return _STATUS_BY_ERROR[error_type]
-    return HTTPStatus.INTERNAL_SERVER_ERROR
+    return None
 
 
 async def handle_baithak_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, BaithakError)
     status_code = _status_for(exc)
-    if status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+    if status_code is None:
         logger.error(
             "Unmapped application error on %s %s",
             request.method,
             request.url.path,
             exc_info=exc,
         )
-        return error_response(status_code, "internal_error", INTERNAL_ERROR_MESSAGE)
-    return error_response(status_code, exc.code, exc.message, exc.details)
+        return error_response(
+            HTTPStatus.INTERNAL_SERVER_ERROR, "internal_error", INTERNAL_ERROR_MESSAGE
+        )
+    headers = None
+    if isinstance(exc, SolverBusyError):
+        headers = {"Retry-After": str(exc.retry_after_seconds)}
+    return error_response(status_code, exc.code, exc.message, exc.details, headers=headers)
 
 
 async def handle_request_validation_error(request: Request, exc: Exception) -> JSONResponse:

@@ -213,3 +213,60 @@ def test_invalid_database_url_is_rejected_without_echoing_it(
         Settings(_env_file=None)
 
     assert "s3cret" not in str(excinfo.value)
+
+
+# --- solver and event-size limits (BR-LIM, D30; provisional values) -------------------------
+
+
+def test_solver_limit_defaults() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.solver_default_time_limit_seconds == 10.0
+    assert settings.solver_max_time_limit_seconds == 30.0
+    assert (settings.solver_default_workers, settings.solver_max_workers) == (1, 4)
+    assert settings.solver_max_concurrent_solves == 2
+    assert settings.max_guests_per_event == 200
+    assert settings.max_tables_per_event == 50
+    assert settings.max_table_capacity == 20
+    assert settings.max_preferences_per_event == 400
+    assert settings.max_constraints_per_event == 400
+
+
+def test_solver_limits_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BAITHAK_SOLVER_MAX_TIME_LIMIT_SECONDS", "45")
+    monkeypatch.setenv("BAITHAK_SOLVER_MAX_CONCURRENT_SOLVES", "3")
+    monkeypatch.setenv("BAITHAK_MAX_GUESTS_PER_EVENT", "500")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.solver_max_time_limit_seconds == 45.0
+    assert settings.solver_max_concurrent_solves == 3
+    assert settings.max_guests_per_event == 500
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SOLVER_DEFAULT_TIME_LIMIT_SECONDS", "0"),
+        ("SOLVER_MAX_TIME_LIMIT_SECONDS", "-5"),
+        ("SOLVER_MAX_TIME_LIMIT_SECONDS", "inf"),
+        ("SOLVER_DEFAULT_WORKERS", "0"),
+        ("SOLVER_MAX_WORKERS", "two"),
+        ("SOLVER_MAX_CONCURRENT_SOLVES", "0"),
+        ("MAX_GUESTS_PER_EVENT", "0"),
+        ("MAX_TABLES_PER_EVENT", "-1"),
+        ("MAX_TABLE_CAPACITY", "0"),
+        ("MAX_PREFERENCES_PER_EVENT", "0"),
+        ("MAX_CONSTRAINTS_PER_EVENT", "0"),
+        # Defaults above maximums.
+        ("SOLVER_DEFAULT_TIME_LIMIT_SECONDS", "31"),
+        ("SOLVER_DEFAULT_WORKERS", "5"),
+    ],
+)
+def test_invalid_solver_limits_are_rejected(
+    name: str, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(f"BAITHAK_{name}", value)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

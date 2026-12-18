@@ -25,7 +25,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Any
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -74,6 +74,20 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("sqlite:///./db.sqlite3")
     database_echo: bool = False
 
+    # Solver and event-size limits (BR-LIM, D30). PROVISIONAL values until
+    # benchmarks exist (OQ-18, OQ-19). Requests above a maximum are rejected,
+    # never capped.
+    solver_default_time_limit_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    solver_max_time_limit_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+    solver_default_workers: int = Field(default=1, ge=1)
+    solver_max_workers: int = Field(default=4, ge=1)
+    solver_max_concurrent_solves: int = Field(default=2, ge=1)
+    max_guests_per_event: int = Field(default=200, ge=1)
+    max_tables_per_event: int = Field(default=50, ge=1)
+    max_table_capacity: int = Field(default=20, ge=1)
+    max_preferences_per_event: int = Field(default=400, ge=1)
+    max_constraints_per_event: int = Field(default=400, ge=1)
+
     @field_validator("database_url")
     @classmethod
     def _validate_database_url(cls, value: SecretStr) -> SecretStr:
@@ -102,6 +116,16 @@ class Settings(BaseSettings):
         if not value.startswith("/") or value.endswith("/") or len(value) < 2:
             raise ValueError("must start with '/' and must not end with '/', e.g. '/api/v1'")
         return value
+
+    @model_validator(mode="after")
+    def _defaults_within_maximums(self) -> "Settings":
+        if self.solver_default_time_limit_seconds > self.solver_max_time_limit_seconds:
+            raise ValueError(
+                "solver_default_time_limit_seconds must not exceed solver_max_time_limit_seconds"
+            )
+        if self.solver_default_workers > self.solver_max_workers:
+            raise ValueError("solver_default_workers must not exceed solver_max_workers")
+        return self
 
 
 @lru_cache
