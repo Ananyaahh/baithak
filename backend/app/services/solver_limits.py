@@ -6,9 +6,8 @@ settings, so they stay testable; the API layer builds it with
 
 :class:`SolveSlots` is the per-process concurrent-solve limit: a non-blocking
 semaphore. The optimization request acquires a slot **before** writing the
-run record and releases it in ``finally`` (database design §8.1). It is not
-yet wired into a request path: running the solver from an optimization
-request waits for the P3 objective (recorded weights must not be ignored).
+run record and releases it in ``finally`` (database design §8.1); see
+``app.services.run_execution.execute_run``.
 """
 
 import math

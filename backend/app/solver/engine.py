@@ -7,6 +7,7 @@ or process without a transaction open (database design §11).
 
 import logging
 import time
+from importlib.metadata import version
 
 from ortools.sat.python import cp_model
 
@@ -20,10 +21,14 @@ from app.solver.domain import (
     SolverResult,
     SolverStatus,
 )
+from app.solver.objective import add_objective, check_objective_value, evaluate_objective
 from app.solver.precheck import precheck
 from app.solver.verifier import ensure_valid
 
 logger = logging.getLogger(__name__)
+
+#: The OR-Tools version that solves (recorded on every run, design §6.12).
+SOLVER_VERSION = version("ortools")
 
 
 def solve(problem: SolverInput, parameters: SolverParameters) -> SolverResult:
@@ -41,7 +46,9 @@ def solve(problem: SolverInput, parameters: SolverParameters) -> SolverResult:
             metrics=SolverMetrics(wall_time_seconds=time.perf_counter() - started),
             precheck_findings=findings,
         )
-    return run_model(build_model(problem), problem, parameters, started=started)
+    built = build_model(problem)
+    add_objective(built, problem)
+    return run_model(built, problem, parameters, started=started)
 
 
 def _configured_solver(parameters: SolverParameters) -> cp_model.CpSolver:
@@ -89,10 +96,20 @@ def run_model(
         if solver.boolean_value(variable)
     )
     ensure_valid(problem, assignments)
+    breakdown = evaluate_objective(problem, assignments)
+    if built.model.has_objective():
+        check_objective_value(breakdown, solver.objective_value)
+        best_bound = solver.best_objective_bound
+    else:
+        # Constant objective: every valid plan is optimal; the value is the
+        # constant itself (0 here, since every term is off or empty).
+        check_objective_value(breakdown, 0.0)
+        best_bound = float(breakdown.total)
     return SolverResult(
         status=status,
         metrics=metrics,
         assignments=assignments,
-        objective_value=solver.objective_value,
-        best_bound=solver.best_objective_bound,
+        objective_value=float(breakdown.total),
+        best_bound=best_bound,
+        objective=breakdown,
     )

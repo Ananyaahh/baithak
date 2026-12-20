@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.5 |
 | **Status** | Draft for approval. Becomes binding for P1.2 implementation once approved. |
-| **Date** | 2026-12-17 |
+| **Date** | 2026-12-18 |
 | **Companion document** | [`database-design.md`](database-design.md) (P1.2 — Database Architecture v1.1) |
 | **Builds on** | P0 backend foundation (`backend/`, commit `14b1085`): FastAPI app factory, settings, error contract, SQLAlchemy/Alembic setup, health endpoints |
 
@@ -25,6 +25,8 @@ Conventions:
 | 1.1 | Initial P1.1 specification. |
 | 1.2 | Applied architectural review findings #1–#26 and review decisions D16–D27: manual plan edits, affected-guest policy, warmth scale, seat assumption, replanning baseline rule, excluded-guest rule, archived events, two revision counters, organizer-scoped access, solver limits, transaction-safe publication. Added a use-case catalogue and per-plan solver status. |
 | 1.3 | P2 closure decisions D28–D32: table-lock semantics confirmed (resolves OQ-1); optimization and manual plans with zero included guests are rejected (BR-INC-3); provisional solver and event-size limits and the `solver_busy` response (§4.14; OQ-18 and OQ-19 partly resolved); warmth optimization and alternative-plan generation deferred. |
+| 1.4 | P3.1 solver objective: added BR-SP-8 (Proposed) and the companion document [`solver-objective.md`](solver-objective.md). |
+| 1.5 | P3.2 solver execution: BR-SOL-7 (Proposed). |
 
 ---
 
@@ -171,6 +173,7 @@ All hard constraints are subject to BR-INC-1.
 - **BR-SP-5** Soft preferences never override hard constraints. An unsatisfied preference is a normal outcome, not an error.
 - **BR-SP-6** Feasibility, preference satisfaction and stability are reported as **separate measurable outcomes** (PlanMetrics); they are never collapsed into one number that hides one of them.
 - **BR-SP-7** The weights used to balance soft preferences are a run parameter and are recorded on the run.
+- **BR-SP-8** Proposed (P3.1): the objective is a weighted integer sum of preferred-zone rewards (per preference), companion rewards (per unordered guest pair, so a mutual wish counts once) and a stability penalty (per guest moved from a baseline table that no single hard constraint forbids for that guest; such rule-forced moves are free, while moves necessary only through a combination of constraints are penalized, which does not change the optimal plan). Provisional default weights are 10 / 10 / 30. Formulation, scaling and the reported breakdown are in [`solver-objective.md`](solver-objective.md).
 
 Whether a non-required household should *prefer* to sit together is Open (OQ-2).
 
@@ -190,6 +193,11 @@ Whether a non-required household should *prefer* to sit together is Open (OQ-2).
 - **BR-SOL-4** `UNKNOWN` is never presented as "impossible". The user is told the solver ran out of time.
 - **BR-SOL-5** A CP-SAT `MODEL_INVALID` result is a defect in Baithak, not a solver status. The run is `FAILED` and reported as an internal error.
 - **BR-SOL-6** For `INFEASIBLE`, the run stores a diagnosis naming the conflicting constraints. If the diagnosis is not proven minimal, it says so.
+- **BR-SOL-7** Proposed (P3.2): until they are built, an optimization request is rejected with 422 `not_supported`, before the run is stored, if it asks for:
+  - a stability mode other than `SOFT` (affected guests, §8.3);
+  - more than one plan (alternatives, D32).
+
+  Such options are never silently ignored. Until the diagnosis exists, `INFEASIBLE` runs store no diagnosis.
 
 ### 4.6 Alternative plans (D5)
 

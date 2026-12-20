@@ -9,12 +9,15 @@ import pytest
 from app.services.plan_validation import validate_plan
 from app.services.solver_adapter import solver_input_from_snapshot
 from app.solver import (
+    ObjectiveWeights,
     SolverAssignment,
+    SolverCompanionPreference,
     SolverGuest,
     SolverInputError,
     SolverRelationship,
     SolverTable,
     SolverTableLock,
+    SolverZonePreference,
     verify_assignments,
 )
 
@@ -166,3 +169,55 @@ def test_violations_do_not_depend_on_input_order() -> None:
         "guest_ids": ["x"],
         "table_ids": ["t2"],
     }
+
+
+# --- soft preferences, baseline and weights (P3.1) ---------------------------------------
+
+
+def soft_snapshot() -> dict[str, Any]:
+    return snapshot(
+        zone_ids=["G"],
+        tables=[{**table("t1", 3), "zone_id": "G"}, table("t2", 3, accessible=True)],
+        preferred_zones=[{"id": "zp", "guest_id": "a", "zone_id": "G"}],
+        companions=[
+            {"id": "c1", "guest_id": "a", "companion_guest_id": "c"},
+            {"id": "c2", "guest_id": "c", "companion_guest_id": "a"},
+        ],
+        warmth=[],
+    )
+
+
+def test_soft_preferences_map_onto_the_objective() -> None:
+    problem = solver_input_from_snapshot(soft_snapshot())
+
+    assert [t.zone_id for t in problem.tables] == ["G", None]
+    assert problem.zone_preferences == (SolverZonePreference("zp", "a", "G"),)
+    assert problem.companion_preferences == (
+        SolverCompanionPreference("c1", "a", "c"),
+        SolverCompanionPreference("c2", "c", "a"),
+    )
+    assert problem.baseline == ()
+    assert problem.weights == ObjectiveWeights()
+
+
+def test_baseline_keeps_only_still_included_guests_and_weights_pass_through() -> None:
+    weights = ObjectiveWeights(preferred_zone=1, companion=2, stability=3)
+
+    problem = solver_input_from_snapshot(
+        soft_snapshot(), baseline={"c": "t1", "x": "t2", "a": "t1"}, weights=weights
+    )
+
+    assert problem.baseline == (SolverAssignment("a", "t1"), SolverAssignment("c", "t1"))
+    assert problem.weights is weights
+
+
+def test_baseline_naming_an_unknown_guest_is_rejected() -> None:
+    with pytest.raises(SolverInputError) as excinfo:
+        solver_input_from_snapshot(soft_snapshot(), baseline={"ghost": "t1"})
+
+    assert excinfo.value.problems == ["baseline names unknown guests: ['ghost']"]
+
+
+def test_baseline_naming_an_unknown_table_is_rejected() -> None:
+    with pytest.raises(SolverInputError):
+        solver_input_from_snapshot(soft_snapshot(), baseline={"a": "t9"})

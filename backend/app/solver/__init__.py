@@ -6,8 +6,14 @@ SQLAlchemy, FastAPI, ``app.models``, ``app.db``, ``app.api`` or
 """
 
 from app.solver.domain import (
+    ObjectiveBreakdown,
+    ObjectiveDirection,
+    ObjectiveTerm,
+    ObjectiveTermKey,
+    ObjectiveWeights,
     PrecheckFinding,
     SolverAssignment,
+    SolverCompanionPreference,
     SolverGuest,
     SolverHousehold,
     SolverInput,
@@ -20,15 +26,24 @@ from app.solver.domain import (
     SolverStatus,
     SolverTable,
     SolverTableLock,
+    SolverZonePreference,
 )
-from app.solver.engine import solve
+from app.solver.engine import SOLVER_VERSION, solve
+from app.solver.objective import evaluate_objective
 from app.solver.precheck import precheck
 from app.solver.verifier import SolutionVerificationError, Violation, verify_assignments
 
 __all__ = [
+    "SOLVER_VERSION",
+    "ObjectiveBreakdown",
+    "ObjectiveDirection",
+    "ObjectiveTerm",
+    "ObjectiveTermKey",
+    "ObjectiveWeights",
     "PrecheckFinding",
     "SolutionVerificationError",
     "SolverAssignment",
+    "SolverCompanionPreference",
     "SolverGuest",
     "SolverHousehold",
     "SolverInput",
@@ -41,7 +56,9 @@ __all__ = [
     "SolverStatus",
     "SolverTable",
     "SolverTableLock",
+    "SolverZonePreference",
     "Violation",
+    "evaluate_objective",
     "precheck",
     "solve",
     "verify_assignments",

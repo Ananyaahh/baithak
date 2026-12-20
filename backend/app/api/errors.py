@@ -15,6 +15,7 @@ Error codes:
 =============================  ======  ==========================================
 code                           status  raised by
 =============================  ======  ==========================================
+``organizer_required``         401     ``OrganizerContextError``
 ``not_found``                  404     ``NotFoundError`` or an unknown route
 ``conflict``                   409     ``ConflictError``
 ``domain_validation_error``    422     ``DomainValidationError``
@@ -47,6 +48,7 @@ from app.core.exceptions import (
     ConflictError,
     DomainValidationError,
     NotFoundError,
+    OrganizerContextError,
     SolverBusyError,
 )
 
@@ -55,6 +57,7 @@ logger = logging.getLogger(__name__)
 INTERNAL_ERROR_MESSAGE = "An unexpected error occurred."
 
 _STATUS_BY_ERROR: dict[type[BaithakError], int] = {
+    OrganizerContextError: HTTPStatus.UNAUTHORIZED,
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,
     DomainValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,

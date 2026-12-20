@@ -6,10 +6,15 @@
 * Manual plans pass the same validator as solver plans (BR-MAN-2, BR-VAL).
 * Publication checks revision, archived state and staleness in the same
   atomic statement that locks the event (D27, design §11).
+* Reads are organizer-scoped: ``get_plan`` and ``get_current_publication``
+  resolve the event through ``load_event`` (organizer filter) before touching
+  event-owned records, so another organizer's data is reported as missing.
+  Reads are allowed on archived events (domain §5).
 """
 
 import uuid
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -19,6 +24,7 @@ from app.models import (
     Assignment,
     Event,
     InputSnapshot,
+    PlanMetric,
     PlanPublication,
     SeatingPlan,
 )
@@ -76,6 +82,55 @@ def is_plan_stale(session: Session, plan: SeatingPlan) -> bool:
         sa.select(Event.input_revision).where(Event.id == plan.event_id)
     ).scalar_one()
     return plan_input_revision(session, plan) < event_input_revision
+
+
+def get_plan(session: Session, ref: EventRef, plan_id: uuid.UUID) -> SeatingPlan:
+    """The plan of the organizer's event, or 404 (also for another organizer's event)."""
+    load_event(session, ref)
+    return get_in_event(session, SeatingPlan, ref, plan_id)
+
+
+def get_current_publication(session: Session, ref: EventRef) -> PlanPublication | None:
+    """The event's current publication, ``None`` if nothing is published, or 404."""
+    event = load_event(session, ref)
+    return current_publication(session, event.id)
+
+
+@dataclass(frozen=True)
+class PlanDetails:
+    """A plan with everything a reader needs, as of the moment it was read.
+
+    ``assignments`` are sorted by guest ID and ``metrics`` by key. Loaded with
+    a fixed number of queries, independent of the plan's size.
+    """
+
+    plan: SeatingPlan
+    input_revision: int
+    is_stale: bool
+    is_current_publication: bool
+    assignments: list[Assignment]
+    metrics: list[PlanMetric]
+
+
+def plan_details(session: Session, plan: SeatingPlan) -> PlanDetails:
+    """Assignments, metrics, staleness and the current-publication flag of ``plan``.
+
+    Call only with a plan obtained through an organizer-scoped read
+    (``get_plan``, ``get_current_publication``, ``publish_plan``).
+    """
+    assignments = session.execute(
+        sa.select(Assignment).where(Assignment.plan_id == plan.id)
+    ).scalars()
+    metrics = session.execute(sa.select(PlanMetric).where(PlanMetric.plan_id == plan.id)).scalars()
+    current = current_publication(session, plan.event_id)
+    return PlanDetails(
+        plan=plan,
+        input_revision=plan_input_revision(session, plan),
+        is_stale=is_plan_stale(session, plan),
+        is_current_publication=current is not None and current.plan_id == plan.id,
+        assignments=sorted(assignments, key=lambda a: str(a.guest_id)),
+        metrics=sorted(metrics, key=lambda m: m.metric_key),
+    )
 
 
 def create_manual_plan(
@@ -162,6 +217,10 @@ def publish_plan(
     default); it is then recorded with ``plan_was_stale``.
     """
     with unit_of_work(session):
+        # Resolve the event with the organizer filter first: a plan lookup alone
+        # would answer differently for another organizer's event than for a
+        # missing one. Revision and archived state are checked by the UPDATE.
+        load_event(session, ref)
         # Plans and snapshots are immutable, so reading them before the lock is safe.
         plan = get_in_event(session, SeatingPlan, ref, plan_id)
         plan_revision = plan_input_revision(session, plan)

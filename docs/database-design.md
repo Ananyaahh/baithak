@@ -496,6 +496,12 @@ Proposed keys:
 - satisfaction per preference type (zone, companion, warmth);
 - for replans: `kept`, `moved`, `forced_moves`, `newly_seated`, `removed`.
 
+Implemented (P3.2): `objective.preferred_zone`, `objective.companion` and
+`objective.stability`, each with value = the term's contribution and details =
+its full breakdown (counts and IDs). The replan movement keys are stored as
+listed. Warmth has no metric yet (D31). The catalogue is in
+[`solver-objective.md`](solver-objective.md) §5.
+
 The Harmony Meter is computed on read and returned with its formula version (BR-HM-3).
 
 ### 6.17 `plan_publications` (append-only)
@@ -648,6 +654,12 @@ No database transaction or connection is held while CP-SAT runs.
    - Insert `input_snapshots`, then `optimization_runs` (`RUNNING`), then (`REPLAN`) `optimization_run_baselines`.
    - Commit.
 2. **Solve** outside any transaction: pre-check → CP-SAT → alternatives → validator → metrics/explanations. The solver package does not import the ORM; it receives the snapshot.
+   - Implemented in `app/services/run_execution.py` (P3.2).
+   - The run's snapshot, its recorded parameters and weights, and the baseline plan are read in a short read transaction, which ends before CP-SAT starts. The solver gets a private copy of the snapshot.
+   - The baseline is used both as the HC-7 lock reference and as the stability baseline.
+   - Handled failures finalize the run. If Tx 2 fails it is rolled back whole, and the run is finalized as `FAILED`/`INTERNAL_ERROR` in a separate transaction. If that also fails, the run stays `RUNNING` and is reported as abandoned (§8.5).
+   - Not yet supported, so rejected with 422 `not_supported` before anything is written: stability modes other than `SOFT`, and more than one alternative.
+   - `solver_version` records the installed OR-Tools version.
 3. **Tx 2 – results.**
    - Lock statement (§7.2). If it matches no row because the event is archived, update the run to `FAILED`/`EVENT_ARCHIVED` and store no plans (OQ-25).
    - Otherwise insert plans (with version numbers, §8.4), assignments and metrics, and finalize the run.

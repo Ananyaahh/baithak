@@ -2,7 +2,8 @@
 
 No solver is called here. ``start_run`` performs Tx 1 (guard, snapshot, run,
 baseline); ``record_run_results`` performs Tx 2 (lock, validate, store plans).
-The solve between them happens outside any transaction.
+The solve between them happens outside any transaction
+(``app.services.run_execution``).
 
 Integrity rules enforced:
 
@@ -81,13 +82,18 @@ class RunRequest:
 
 @dataclass(frozen=True)
 class PlanCandidate:
-    """One plan proposed by the solver, best first. Keys are guest/table IDs."""
+    """One plan proposed by the solver, best first. Keys are guest/table IDs.
+
+    ``metric_details`` optionally holds the JSON details of some ``metrics``
+    keys (stored in ``plan_metrics.details``).
+    """
 
     solver_status: SolverStatus
     objective_value: float
     assignments: Mapping[uuid.UUID, uuid.UUID]
     explanations: Mapping[uuid.UUID, Mapping[str, Any]] = field(default_factory=dict)
     metrics: Mapping[str, float] = field(default_factory=dict)
+    metric_details: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -225,6 +231,8 @@ def _check_outcome(run: OptimizationRun, outcome: RunOutcome) -> None:
         raise ValueError("INFEASIBLE/UNKNOWN runs store no plans.")
     if any(p.solver_status not in PLAN_STATUSES for p in outcome.plans):
         raise ValueError("Stored plans are OPTIMAL or FEASIBLE.")
+    if any(not set(p.metric_details) <= set(p.metrics) for p in outcome.plans):
+        raise ValueError("Metric details need a metric value.")
 
 
 def _finalize(run: OptimizationRun, outcome: RunOutcome, *, finished_at: datetime) -> None:
@@ -304,9 +312,14 @@ def record_run_results(
                     )
                 )
             for key, value in sorted(plan.metrics.items()):
+                details = plan.metric_details.get(key)
                 session.add(
                     PlanMetric(
-                        event_id=run.event_id, plan_id=seating_plan.id, metric_key=key, value=value
+                        event_id=run.event_id,
+                        plan_id=seating_plan.id,
+                        metric_key=key,
+                        value=value,
+                        details=dict(details) if details is not None else None,
                     )
                 )
         _finalize(run, outcome, finished_at=now)

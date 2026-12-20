@@ -40,6 +40,17 @@ class DomainValidationError(BaithakError):
     code = "domain_validation_error"
 
 
+class OrganizerContextError(BaithakError):
+    """The request does not identify the acting organizer.
+
+    Raised before any data is read. Not an authentication failure: Baithak has
+    no authentication yet (OQ-8); in local development the organizer comes
+    from a request header (OQ-21).
+    """
+
+    code = "organizer_required"
+
+
 class SolverInternalError(BaithakError):
     """The optimization engine was misused or produced an invalid result.
 

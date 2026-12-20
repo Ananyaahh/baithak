@@ -270,3 +270,17 @@ def test_invalid_solver_limits_are_rejected(
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_local_organizer_header_is_disabled_by_default() -> None:
+    assert Settings(_env_file=None).local_organizer_header_enabled is False
+
+
+def test_local_organizer_header_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BAITHAK_LOCAL_ORGANIZER_HEADER_ENABLED", "true")
+
+    assert Settings(_env_file=None).local_organizer_header_enabled is True
+
+    monkeypatch.setenv("BAITHAK_ENVIRONMENT", "production")
+    with pytest.raises(ValidationError, match="must not be enabled in the production"):
+        Settings(_env_file=None)

@@ -19,7 +19,7 @@ from app import __version__
 from app.api.errors import register_exception_handlers
 from app.api.router import build_api_router
 from app.api.routes.health import build_health_router
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, check_local_organizer_header, get_settings
 from app.core.logging import configure_logging
 from app.db.session import build_engine, build_session_factory
 from app.services.solver_limits import SolverLimits, SolveSlots
@@ -39,6 +39,12 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     shutdown; an engine built here from ``settings.database_url`` is.
     """
     settings = settings or get_settings()
+    # Settings validation already refuses this; checked again because startup
+    # is the last point to stop a production process from trusting the header.
+    try:
+        check_local_organizer_header(settings)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from None
     configure_logging(settings.log_level)
 
     owns_engine = engine is None
@@ -68,8 +74,10 @@ def create_app(settings: Settings | None = None, *, engine: Engine | None = None
     app.state.settings = settings
     app.state.engine = app_engine
     app.state.session_factory = build_session_factory(app_engine)
-    # Per-process concurrent-solve limit (BR-LIM-3); used by optimization requests.
-    app.state.solve_slots = SolveSlots(SolverLimits.from_settings(settings))
+    # Per-process solver limits and concurrent-solve slots (BR-LIM-3): one
+    # instance per application, shared by every request it handles.
+    app.state.solver_limits = SolverLimits.from_settings(settings)
+    app.state.solve_slots = SolveSlots(app.state.solver_limits)
 
     register_exception_handlers(app)
     # Operational endpoints stay outside the versioned business API.

@@ -64,6 +64,24 @@ class SolverStatus(StrEnum):
 
 SOLUTION_STATUSES = frozenset({SolverStatus.OPTIMAL, SolverStatus.FEASIBLE})
 
+# Upper bound for one objective weight: keeps every objective coefficient and
+# the objective itself far inside CP-SAT's integer range at the configured
+# event-size limits.
+MAX_OBJECTIVE_WEIGHT = 1_000_000
+
+
+class ObjectiveTermKey(StrEnum):
+    """The soft-objective terms (domain BR-SP-1, BR-SP-2, BR-SP-4)."""
+
+    PREFERRED_ZONE = "preferred_zone"
+    COMPANION = "companion"
+    STABILITY = "stability"
+
+
+class ObjectiveDirection(StrEnum):
+    REWARD = "REWARD"
+    PENALTY = "PENALTY"
+
 
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
@@ -94,6 +112,7 @@ class SolverTable:
     capacity: int
     is_active: bool = True
     is_accessible: bool = False
+    zone_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +158,50 @@ class SolverTableLock:
 
 
 @dataclass(frozen=True, slots=True)
+class SolverZonePreference:
+    """BR-SP-1: the guest would like a table in this zone (at most one per guest, OQ-7)."""
+
+    id: str
+    guest_id: str
+    zone_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class SolverCompanionPreference:
+    """BR-SP-2: the guest would like to sit with the companion (directional)."""
+
+    id: str
+    guest_id: str
+    companion_guest_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveWeights:
+    """Integer weight per unit of each soft-objective term (BR-SP-7).
+
+    A unit is one satisfied preferred zone, one guest pair seated together, or
+    one unnecessary move (docs/solver-objective.md). 0 switches a term off.
+    The defaults are PROVISIONAL: stability counts as a strong objective
+    (domain §8.2), so one unnecessary move outweighs three satisfied
+    preferences.
+    """
+
+    preferred_zone: int = 10
+    companion: int = 10
+    stability: int = 30
+
+    def __post_init__(self) -> None:
+        problems = [
+            f"{name} weight must be an integer in [0, {MAX_OBJECTIVE_WEIGHT}]"
+            for name in ("preferred_zone", "companion", "stability")
+            if not _is_int(getattr(self, name))
+            or not 0 <= getattr(self, name) <= MAX_OBJECTIVE_WEIGHT
+        ]
+        if problems:
+            raise SolverInputError(problems)
+
+
+@dataclass(frozen=True, slots=True)
 class SolverParameters:
     """Execution settings for one solve.
 
@@ -169,6 +232,12 @@ class SolverParameters:
 
 
 @dataclass(frozen=True, slots=True)
+class SolverAssignment:
+    guest_id: str
+    table_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class SolverInput:
     """One seating problem. Validated on construction; raises SolverInputError."""
 
@@ -179,6 +248,12 @@ class SolverInput:
     pins: tuple[SolverPin, ...] = ()
     excluded_guest_ids: frozenset[str] = frozenset()
     locks: tuple[SolverTableLock, ...] = ()
+    zone_preferences: tuple[SolverZonePreference, ...] = ()
+    companion_preferences: tuple[SolverCompanionPreference, ...] = ()
+    # Replanning baseline (BR-SP-4): still-included guests and their baseline
+    # table. Empty when there is no baseline (initial runs).
+    baseline: tuple[SolverAssignment, ...] = ()
+    weights: ObjectiveWeights = field(default_factory=ObjectiveWeights)
 
     def __post_init__(self) -> None:
         problems = _input_problems(self)
@@ -196,7 +271,17 @@ class SolverInput:
 
 def _input_problems(problem: SolverInput) -> list[str]:
     problems: list[str] = []
-    for name in ("guests", "tables", "households", "keep_apart", "pins", "locks"):
+    for name in (
+        "guests",
+        "tables",
+        "households",
+        "keep_apart",
+        "pins",
+        "locks",
+        "zone_preferences",
+        "companion_preferences",
+        "baseline",
+    ):
         if not isinstance(getattr(problem, name), tuple):
             problems.append(f"{name} must be a tuple")
     if not isinstance(problem.excluded_guest_ids, frozenset):
@@ -214,6 +299,10 @@ def _input_problems(problem: SolverInput) -> list[str]:
             problems.append(f"table {table.id!r}: capacity must be an integer >= 1")
         if not isinstance(table.is_active, bool) or not isinstance(table.is_accessible, bool):
             problems.append(f"table {table.id!r}: is_active and is_accessible must be bools")
+        if table.zone_id is not None and (
+            not isinstance(table.zone_id, str) or not table.zone_id.strip()
+        ):
+            problems.append(f"table {table.id!r}: zone_id must be None or a non-empty string")
     for kind, items in (
         ("guest", problem.guests),
         ("table", problem.tables),
@@ -221,6 +310,8 @@ def _input_problems(problem: SolverInput) -> list[str]:
         ("keep-apart", problem.keep_apart),
         ("pin", problem.pins),
         ("lock", problem.locks),
+        ("zone preference", problem.zone_preferences),
+        ("companion preference", problem.companion_preferences),
     ):
         _check_unique(problems, kind, (item.id for item in items))
 
@@ -284,13 +375,43 @@ def _input_problems(problem: SolverInput) -> list[str]:
     twice_locked_guests = sorted(g for g, n in locked_guests.items() if n > 1)
     if twice_locked_guests:
         problems.append(f"guests in more than one lock: {twice_locked_guests}")
+
+    if not isinstance(problem.weights, ObjectiveWeights):
+        problems.append("weights must be ObjectiveWeights")
+    zone_guests: Counter[str] = Counter()
+    for zone_pref in problem.zone_preferences:
+        _check_id(problems, "zone preference", zone_pref.id)
+        owner = f"zone preference {zone_pref.id!r}"
+        check_guest(owner, zone_pref.guest_id)
+        zone_guests[zone_pref.guest_id] += 1
+        if not isinstance(zone_pref.zone_id, str) or not zone_pref.zone_id.strip():
+            problems.append(f"{owner}: zone_id must be a non-empty string")
+    several_zones = sorted(g for g, n in zone_guests.items() if n > 1)
+    if several_zones:
+        problems.append(f"guests with more than one preferred zone: {several_zones}")
+    companion_pairs: Counter[tuple[str, str]] = Counter()
+    for companion in problem.companion_preferences:
+        _check_id(problems, "companion preference", companion.id)
+        owner = f"companion preference {companion.id!r}"
+        check_guest(owner, companion.guest_id)
+        check_guest(owner, companion.companion_guest_id)
+        if companion.guest_id == companion.companion_guest_id:
+            problems.append(f"{owner} names the guest as their own companion")
+        companion_pairs[(companion.guest_id, companion.companion_guest_id)] += 1
+    repeated = sorted(pair for pair, n in companion_pairs.items() if n > 1)
+    if repeated:
+        problems.append(f"repeated companion preferences: {repeated}")
+    baseline_guests: Counter[str] = Counter()
+    for seat in problem.baseline:
+        owner = f"baseline seat of {seat.guest_id!r}"
+        check_guest(owner, seat.guest_id)
+        baseline_guests[seat.guest_id] += 1
+        if seat.table_id not in tables:
+            problems.append(f"{owner} references unknown table {seat.table_id!r}")
+    twice_in_baseline = sorted(g for g, n in baseline_guests.items() if n > 1)
+    if twice_in_baseline:
+        problems.append(f"guests seated more than once in the baseline: {twice_in_baseline}")
     return problems
-
-
-@dataclass(frozen=True, slots=True)
-class SolverAssignment:
-    guest_id: str
-    table_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +451,70 @@ class SolverMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class ObjectiveTerm:
+    """One soft-objective term evaluated on a plan (structured, no prose).
+
+    ``evaluated`` and ``satisfied`` count ``unit`` items; ``contribution`` is
+    the signed value the term adds to the objective (rewards positive,
+    penalties negative). ``satisfied_ids`` / ``unsatisfied_ids`` list
+    ``item_type`` records, for explanations. ``item_type`` can differ from
+    ``unit``: the companion term counts guest pairs but lists the directional
+    preference records behind them, so a satisfied mutual pair is one count and
+    two IDs. ``details`` holds term-specific counts as (name, value) pairs in
+    name order.
+    """
+
+    key: ObjectiveTermKey
+    direction: ObjectiveDirection
+    weight: int
+    unit: str
+    evaluated: int
+    satisfied: int
+    contribution: int
+    item_type: str
+    satisfied_ids: tuple[str, ...] = ()
+    unsatisfied_ids: tuple[str, ...] = ()
+    details: tuple[tuple[str, int], ...] = ()
+
+    @property
+    def unsatisfied(self) -> int:
+        return self.evaluated - self.satisfied
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "key": self.key.value,
+            "direction": self.direction.value,
+            "weight": self.weight,
+            "unit": self.unit,
+            "evaluated": self.evaluated,
+            "satisfied": self.satisfied,
+            "unsatisfied": self.unsatisfied,
+            "contribution": self.contribution,
+            "item_type": self.item_type,
+            "satisfied_ids": list(self.satisfied_ids),
+            "unsatisfied_ids": list(self.unsatisfied_ids),
+            "details": dict(self.details),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveBreakdown:
+    """Every objective term of one plan, in a fixed order; ``total`` is the objective."""
+
+    terms: tuple[ObjectiveTerm, ...]
+
+    @property
+    def total(self) -> int:
+        return sum(term.contribution for term in self.terms)
+
+    def term(self, key: ObjectiveTermKey) -> ObjectiveTerm:
+        return next(term for term in self.terms if term.key is key)
+
+    def as_dict(self) -> dict[str, object]:
+        return {"total": self.total, "terms": [term.as_dict() for term in self.terms]}
+
+
+@dataclass(frozen=True, slots=True)
 class SolverResult:
     status: SolverStatus
     metrics: SolverMetrics
@@ -337,10 +522,13 @@ class SolverResult:
     objective_value: float | None = None
     best_bound: float | None = None
     precheck_findings: tuple[PrecheckFinding, ...] = field(default=())
+    objective: ObjectiveBreakdown | None = None
 
     def __post_init__(self) -> None:
         if self.status not in SOLUTION_STATUSES and self.assignments:
             raise SolverInternalError("Only OPTIMAL or FEASIBLE results carry assignments.")
+        if (self.objective is not None) != (self.status in SOLUTION_STATUSES):
+            raise SolverInternalError("Exactly the OPTIMAL and FEASIBLE results carry a breakdown.")
         if self.precheck_findings and self.status is not SolverStatus.INFEASIBLE:
             raise SolverInternalError("Precheck findings imply an INFEASIBLE result.")
 

@@ -88,6 +88,13 @@ class Settings(BaseSettings):
     max_preferences_per_event: int = Field(default=400, ge=1)
     max_constraints_per_event: int = Field(default=400, ge=1)
 
+    # LOCAL DEVELOPMENT AND TESTING ONLY - this is not authentication (OQ-8).
+    # When enabled, the API takes the acting organizer from the
+    # ``X-Baithak-Organizer-Id`` request header (decision on OQ-21). Anyone who
+    # can reach the API can then act as any organizer, so it can never be
+    # enabled in production.
+    local_organizer_header_enabled: bool = False
+
     @field_validator("database_url")
     @classmethod
     def _validate_database_url(cls, value: SecretStr) -> SecretStr:
@@ -125,7 +132,16 @@ class Settings(BaseSettings):
             )
         if self.solver_default_workers > self.solver_max_workers:
             raise ValueError("solver_default_workers must not exceed solver_max_workers")
+        check_local_organizer_header(self)
         return self
+
+
+def check_local_organizer_header(settings: Settings) -> None:
+    """Refuse the local organizer header in production (also checked at app startup)."""
+    if settings.local_organizer_header_enabled and settings.environment is Environment.PRODUCTION:
+        raise ValueError(
+            "local_organizer_header_enabled must not be enabled in the production environment"
+        )
 
 
 @lru_cache

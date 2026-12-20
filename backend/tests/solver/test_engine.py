@@ -34,7 +34,7 @@ def guests(*ids: str, accessible: frozenset[str] = frozenset()) -> tuple[SolverG
     return tuple(SolverGuest(g, requires_accessible_seating=g in accessible) for g in ids)
 
 
-def tables(*capacities: int, **flags: bool) -> tuple[SolverTable, ...]:
+def tables(*capacities: int, **flags: Any) -> tuple[SolverTable, ...]:
     return tuple(SolverTable(f"t{i}", c, **flags) for i, c in enumerate(capacities, start=1))
 
 

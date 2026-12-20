@@ -7,9 +7,13 @@ snapshot that does not have exactly the expected shape raises
 :class:`SolverInputError` (an internal error) instead of being repaired or
 partially read.
 
-Soft-preference content (zones, preferred zones, companions, warmth, the
-winter flag) is shape-checked here but not yet mapped: soft objectives are a
-later stage (P3).
+Soft preferences: table zones, preferred zones and companion wishes are
+mapped onto the solver objective (docs/solver-objective.md). Warmth content
+and the winter flag are shape-checked but not mapped: warmth optimization is
+deferred until its formula is decided (D31, OQ-16).
+
+The stability baseline (replanning, BR-SP-4) is resolved like a lock
+reference: only still-included guests keep a baseline seat.
 
 Table locks (BR-HC-7, D28) are resolved here, because the lock reference is a
 service concept: without a reference (an initial run) there are no locks; with
@@ -23,6 +27,9 @@ from typing import Any
 
 from app.services.snapshots import SNAPSHOT_FORMAT_VERSION
 from app.solver import (
+    ObjectiveWeights,
+    SolverAssignment,
+    SolverCompanionPreference,
     SolverGuest,
     SolverHousehold,
     SolverInput,
@@ -31,6 +38,7 @@ from app.solver import (
     SolverRelationship,
     SolverTable,
     SolverTableLock,
+    SolverZonePreference,
 )
 
 _TOP_LEVEL_KEYS = frozenset(
@@ -97,8 +105,22 @@ def _shape_problems(content: Any) -> list[str]:
     return problems
 
 
+def _still_included(
+    name: str, reference: Mapping[str, str], included: set[str], excluded: frozenset[str]
+) -> dict[str, str]:
+    """The reference restricted to included guests; excluded guests free their seats."""
+    strangers = sorted(g for g in reference if g not in included and g not in excluded)
+    if strangers:
+        raise SolverInputError([f"{name} names unknown guests: {strangers}"])
+    return {g: t for g, t in reference.items() if g in included}
+
+
 def solver_input_from_snapshot(
-    content: Mapping[str, Any], *, lock_reference: Mapping[str, str] | None = None
+    content: Mapping[str, Any],
+    *,
+    lock_reference: Mapping[str, str] | None = None,
+    baseline: Mapping[str, str] | None = None,
+    weights: ObjectiveWeights | None = None,
 ) -> SolverInput:
     """Build the solver input for a snapshot.
 
@@ -106,6 +128,10 @@ def solver_input_from_snapshot(
     or is None when there is no reference (initial runs): locks then have no
     effect (D28). Raises :class:`SolverInputError` for a malformed snapshot or
     an inconsistent reference.
+
+    ``baseline`` is the replanning baseline (guest ID -> table ID) for the
+    stability term, or None without one. ``weights`` default to
+    :class:`ObjectiveWeights`' provisional defaults.
     """
     problems = _shape_problems(content)
     if problems:
@@ -115,23 +141,19 @@ def solver_input_from_snapshot(
     excluded = frozenset(content["excluded_guest_ids"])
     locks: tuple[SolverTableLock, ...] = ()
     if lock_reference is not None:
-        strangers = sorted(g for g in lock_reference if g not in included and g not in excluded)
-        if strangers:
-            raise SolverInputError([f"lock reference names unknown guests: {strangers}"])
+        reference = _still_included("lock reference", lock_reference, included, excluded)
         locks = tuple(
             SolverTableLock(
                 id=lock["id"],
                 table_id=lock["table_id"],
-                guest_ids=tuple(
-                    sorted(
-                        g
-                        for g, t in lock_reference.items()
-                        if t == lock["table_id"] and g in included
-                    )
-                ),
+                guest_ids=tuple(sorted(g for g, t in reference.items() if t == lock["table_id"])),
             )
             for lock in content["locks"]
         )
+    baseline_seats: tuple[SolverAssignment, ...] = ()
+    if baseline is not None:
+        kept = _still_included("baseline", baseline, included, excluded)
+        baseline_seats = tuple(SolverAssignment(g, t) for g, t in sorted(kept.items()))
 
     def pair(values: Sequence[str]) -> tuple[str, str]:
         if len(values) != 2:
@@ -149,6 +171,7 @@ def solver_input_from_snapshot(
                 capacity=t["capacity"],
                 is_active=t["is_active"],
                 is_accessible=t["is_accessible"],
+                zone_id=t["zone_id"],
             )
             for t in content["tables"]
         ),
@@ -161,4 +184,14 @@ def solver_input_from_snapshot(
         pins=tuple(SolverPin(p["id"], p["guest_id"], p["table_id"]) for p in content["pins"]),
         excluded_guest_ids=excluded,
         locks=locks,
+        zone_preferences=tuple(
+            SolverZonePreference(z["id"], z["guest_id"], z["zone_id"])
+            for z in content["preferred_zones"]
+        ),
+        companion_preferences=tuple(
+            SolverCompanionPreference(c["id"], c["guest_id"], c["companion_guest_id"])
+            for c in content["companions"]
+        ),
+        baseline=baseline_seats,
+        weights=ObjectiveWeights() if weights is None else weights,
     )
