@@ -1,0 +1,188 @@
+/* --------------------------------------------------------------------------
+ * Page 1 — cinematic introduction. The venue fills the viewport; a single
+ * title card (headline, line of copy, one action) sits lower-left on wide
+ * screens and along the foot on narrow ones.
+ * ----------------------------------------------------------------------- */
+
+.intro {
+  position: relative;
+  height: 100dvh;
+  min-height: 560px;
+  overflow: hidden;
+  background: #0d0f11;
+  isolation: isolate;
+}
+
+.intro__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.intro__stage canvas {
+  display: block;
+}
+
+/* Static fallback when WebGL is unavailable: a warm pool of light. */
+.intro__poster {
+  height: 100%;
+  background:
+    radial-gradient(55% 45% at 64% 52%, rgb(214 184 135 / 0.18), transparent 70%),
+    radial-gradient(30% 25% at 70% 40%, rgb(255 201 140 / 0.12), transparent 70%),
+    var(--bg);
+}
+
+.intro__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(130% 100% at 64% 42%, transparent 48%, rgb(8 9 11 / 0.72) 100%),
+    linear-gradient(90deg, rgb(13 15 17 / 0.9) 0%, rgb(13 15 17 / 0.55) 30%, transparent 55%),
+    linear-gradient(0deg, rgb(13 15 17 / 0.85) 0%, rgb(13 15 17 / 0.2) 30%, transparent 50%);
+}
+
+.intro__curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: #050607;
+  pointer-events: none;
+}
+
+/* ---- Brand mark -------------------------------------------------------- */
+
+.intro__brand {
+  position: absolute;
+  z-index: 10;
+  top: clamp(24px, 5vh, 48px);
+  left: clamp(24px, 6vw, 96px);
+  margin: 0;
+  font: 600 0.72rem/1 var(--font-ui);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+/* ---- Title card -------------------------------------------------------- */
+
+.intro__title {
+  position: absolute;
+  z-index: 10;
+  left: clamp(24px, 6vw, 96px);
+  bottom: clamp(48px, 12vh, 128px);
+  max-width: min(40rem, 52vw);
+}
+
+.intro__headline {
+  margin: 0;
+  font: 400 clamp(3.4rem, 7.4vw, 7.6rem) / 0.94 var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--ivory);
+}
+
+.intro__line {
+  display: block;
+  overflow: hidden;
+  /* Room for descenders and the italic overhang inside the reveal mask. */
+  padding: 0 0.08em 0.1em 0;
+  margin-bottom: -0.1em;
+}
+
+.intro__line-inner {
+  display: inline-block;
+  will-change: transform;
+}
+
+.intro__line-inner--accent {
+  font-style: italic;
+  color: var(--champagne);
+}
+
+.intro__lede {
+  margin: clamp(1.25rem, 3vh, 2rem) 0 0;
+  max-width: 24rem;
+  font: 400 clamp(1rem, 1.2vw, 1.15rem) / 1.6 var(--font-ui);
+  letter-spacing: 0.005em;
+  color: rgb(245 235 221 / 0.74);
+}
+
+.intro__actions {
+  margin-top: clamp(1.75rem, 4vh, 2.75rem);
+}
+
+.intro__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.05rem 1.6rem 1.05rem 1.85rem;
+  border: 1px solid var(--champagne);
+  border-radius: 999px;
+  background: var(--champagne);
+  color: #1b1712;
+  font: 600 0.92rem/1 var(--font-ui);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 10px 40px -12px rgb(214 184 135 / 0.55);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.35s;
+}
+
+.intro__cta:hover {
+  transform: translateY(-2px);
+  background: #e0c597;
+  box-shadow: 0 16px 50px -12px rgb(214 184 135 / 0.7);
+}
+
+.intro__cta:active {
+  transform: translateY(0);
+}
+
+.intro__cta:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 4px;
+}
+
+.intro__cta-arrow {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro__cta:hover .intro__cta-arrow {
+  transform: translateX(3px);
+}
+
+/* ---- Narrow / portrait ------------------------------------------------- */
+
+@media (max-width: 760px) {
+  .intro__title {
+    left: 24px;
+    right: 24px;
+    bottom: max(36px, env(safe-area-inset-bottom));
+    max-width: none;
+  }
+
+  .intro__headline {
+    font-size: clamp(3rem, 14vw, 4.4rem);
+  }
+
+  .intro__vignette {
+    background:
+      linear-gradient(180deg, rgb(13 15 17 / 0.7) 0%, transparent 18%),
+      linear-gradient(0deg, rgb(13 15 17 / 0.95) 0%, rgb(13 15 17 / 0.7) 32%, transparent 58%);
+  }
+
+  .intro__cta {
+    width: 100%;
+    justify-content: center;
+  }
+}

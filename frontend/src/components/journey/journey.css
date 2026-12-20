@@ -1,0 +1,118 @@
+.journey {
+  pointer-events: auto;
+}
+
+.journey__list {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey__item {
+  position: relative;
+  display: flex;
+}
+
+/* The engraved line between stations */
+.journey__item + .journey__item::before {
+  content: '';
+  align-self: center;
+  width: clamp(0.8rem, 2.4vw, 2.2rem);
+  height: 1px;
+  margin-top: -0.9rem;
+  background: rgb(214 184 135 / 0.22);
+}
+
+.journey__item[data-state='past'] + .journey__item::before,
+.journey__item[data-state='current']::before {
+  background: rgb(214 184 135 / 0.6);
+}
+
+.journey__station {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 3.4rem;
+  padding: 0.2rem 0.35rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(245 235 221 / 0.5);
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.journey__station:hover {
+  color: var(--ivory);
+}
+
+.journey__station[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.journey__numeral {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid rgb(214 184 135 / 0.35);
+  border-radius: 50%;
+  font: 500 0.78rem/1 var(--font-display);
+  letter-spacing: 0.04em;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.journey__item[data-state='past'] .journey__numeral,
+.journey__item[data-done] .journey__numeral {
+  border-color: rgb(214 184 135 / 0.7);
+  color: var(--champagne);
+}
+
+.journey__item[data-state='current'] .journey__numeral {
+  border-color: var(--champagne);
+  background: var(--champagne);
+  color: #1a1612;
+  box-shadow: 0 0 0 4px rgb(214 184 135 / 0.14);
+}
+
+.journey__label {
+  font: 600 0.6rem/1.1 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.journey__item[data-state='current'] .journey__label {
+  color: var(--ivory);
+}
+
+.journey__note {
+  font: 500 0.6rem/1.1 var(--font-ui);
+  letter-spacing: 0.02em;
+  color: rgb(245 235 221 / 0.4);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .journey__station {
+    min-width: 2.6rem;
+    padding-inline: 0.15rem;
+  }
+
+  .journey__note {
+    display: none;
+  }
+
+  .journey__label {
+    font-size: 0.52rem;
+    letter-spacing: 0.1em;
+  }
+
+  .journey__item + .journey__item::before {
+    width: 0.5rem;
+  }
+}

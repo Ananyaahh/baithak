@@ -1,0 +1,605 @@
+/* --------------------------------------------------------------------------
+ * Setup studio components: kinetic type, illustrated scenes, the arched
+ * live preview, chapter progress, scene and mood choices.
+ * ----------------------------------------------------------------------- */
+
+/* ---- Kinetic text ------------------------------------------------------ */
+
+.kt__mask {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.kt__mask--rise {
+  overflow: hidden;
+  /* Room for descenders and italic overhang inside the mask. */
+  padding: 0 0.04em 0.12em 0;
+  margin-bottom: -0.12em;
+}
+
+.kt__word {
+  display: inline-block;
+  transform-origin: 0% 100%;
+  will-change: transform;
+}
+
+
+/* ---- Scenes ------------------------------------------------------------ */
+
+.scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.scene__frame {
+  stroke: rgb(214 184 135 / 0.28);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.scene__outline {
+  stroke: var(--champagne);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scene__content,
+.scene__glow {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.6s ease;
+}
+
+.scene__flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: scene-flicker 2.6s ease-in-out infinite;
+}
+
+.scene__twinkle {
+  animation: scene-twinkle 3.4s ease-in-out infinite;
+}
+
+.scene__halo {
+  animation: scene-halo 4.5s ease-in-out infinite;
+}
+
+.scene__drift {
+  transform-box: fill-box;
+  animation: scene-drift 9s ease-in-out infinite;
+}
+
+.scene__float {
+  animation: scene-float 7s ease-in-out infinite;
+}
+
+.scene__rise {
+  animation: scene-rise 6s linear infinite;
+}
+
+.scene__dot {
+  opacity: 0;
+  animation: scene-dot 0.8s ease forwards;
+}
+
+@keyframes scene-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(0.92, 1.08);
+    opacity: 0.9;
+  }
+  60% {
+    transform: scale(1.05, 0.95);
+  }
+}
+
+@keyframes scene-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes scene-halo {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+@keyframes scene-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(3px, 9px) rotate(25deg);
+  }
+}
+
+@keyframes scene-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes scene-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+}
+
+@keyframes scene-dot {
+  to {
+    opacity: 0.9;
+  }
+}
+
+/* ---- Live preview (the arched window) ---------------------------------- */
+
+.preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.preview__window {
+  position: relative;
+  width: min(100%, 25rem);
+  aspect-ratio: 240 / 300;
+  filter: drop-shadow(0 30px 60px rgb(0 0 0 / 0.45));
+}
+
+.preview__scene {
+  position: absolute;
+  inset: 0;
+}
+
+.preview .scene__outline {
+  display: none;
+}
+
+.preview__mood {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: transparent;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  transition: background-color 1.2s ease;
+}
+
+.preview[data-mood='elegant'] .preview__mood {
+  background-color: rgb(214 184 135 / 0.35);
+}
+
+.preview[data-mood='intimate'] .preview__mood {
+  background-color: rgb(255 150 70 / 0.38);
+}
+
+.preview[data-mood='festive'] .preview__mood {
+  background-color: rgb(235 150 170 / 0.34);
+}
+
+.preview[data-mood='relaxed'] .preview__mood {
+  background-color: rgb(165 183 160 / 0.42);
+}
+
+.preview[data-mood='traditional'] .preview__mood {
+  background-color: rgb(170 50 40 / 0.4);
+}
+
+.preview__card {
+  width: min(100%, 25rem);
+  margin-top: 1.75rem;
+  text-align: center;
+}
+
+.preview__eyebrow {
+  margin: 0;
+  font: 600 0.66rem/1 var(--font-ui);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.preview__name {
+  margin: 0.7rem 0 0;
+  font: 400 clamp(1.6rem, 2.4vw, 2.1rem) / 1.1 var(--font-display);
+  font-variant-numeric: lining-nums;
+  color: var(--ivory);
+  overflow-wrap: anywhere;
+  transition: color 0.4s ease;
+}
+
+.preview__name--empty {
+  font-style: italic;
+  color: rgb(245 235 221 / 0.35);
+}
+
+.preview__ornament {
+  display: block;
+  position: relative;
+  width: 7rem;
+  height: 1px;
+  margin: 1rem auto;
+  background: linear-gradient(90deg, transparent, rgb(214 184 135 / 0.6), transparent);
+}
+
+.preview__ornament::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--champagne);
+  background: var(--bg);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.preview__details {
+  display: grid;
+  gap: 0.35rem;
+  min-height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 0.9rem/1.45 var(--font-ui);
+  color: rgb(245 235 221 / 0.72);
+}
+
+.preview__draft {
+  margin: 1.1rem 0 0;
+  font: 600 0.6rem/1 var(--font-ui);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(245 235 221 / 0.32);
+}
+
+/* ---- Chapter progress -------------------------------------------------- */
+
+.chapters {
+  position: relative;
+  width: min(100%, 34rem);
+}
+
+.chapters__track {
+  position: absolute;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
+  top: 0.62rem;
+  height: 1px;
+  background: rgb(245 235 221 / 0.12);
+}
+
+.chapters__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--champagne);
+  transform-origin: left center;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chapters__bead {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--champagne);
+  box-shadow: 0 0 0 4px rgb(214 184 135 / 0.15), 0 0 14px rgb(214 184 135 / 0.5);
+  transform: translate(-50%, -50%);
+  transition: left 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chapters__list {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters__button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(245 235 221 / 0.35);
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.chapters__button:disabled {
+  cursor: default;
+}
+
+.chapters__numeral {
+  display: grid;
+  place-items: center;
+  min-width: 2.2rem;
+  height: 1.25rem;
+  padding: 0 0.4rem;
+  background: var(--bg);
+  font: italic 400 1.15rem/1 var(--font-display);
+  color: inherit;
+}
+
+.chapters__label {
+  font: 500 0.74rem/1.2 var(--font-ui);
+  letter-spacing: 0.08em;
+}
+
+.chapters__item--complete .chapters__button {
+  color: rgb(245 235 221 / 0.65);
+}
+
+.chapters__item--current .chapters__button {
+  color: var(--champagne);
+}
+
+.chapters__button:not(:disabled):hover {
+  color: var(--ivory);
+}
+
+/* ---- Scene choices (event type) ---------------------------------------- */
+
+.choice__options--scenes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.choice__options--scenes .choice__label {
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: center;
+}
+
+.choice__options--scenes .choice__visual {
+  display: block;
+  width: 100%;
+  max-width: 9.5rem;
+  margin-bottom: 0.85rem;
+  transition:
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.6s ease,
+    opacity 0.6s ease;
+  filter: saturate(0.75) brightness(0.85);
+}
+
+.choice__options--scenes .choice__title {
+  font: 400 1.25rem/1.15 var(--font-display);
+  color: rgb(245 235 221 / 0.85);
+  transition: color 0.3s;
+}
+
+.choice__options--scenes .choice__hint {
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+}
+
+.choice__options--scenes .choice__label:hover .choice__visual {
+  transform: translateY(-6px);
+  filter: saturate(1) brightness(1.02);
+}
+
+.choice__options--scenes .choice__label:hover .scene__content {
+  transform: scale(1.04);
+}
+
+.choice__options--scenes .choice__label:hover .scene__glow {
+  transform: scale(1.15);
+}
+
+.choice__options--scenes .choice__input:checked + .choice__label {
+  border: 0;
+  background: none;
+}
+
+.choice__options--scenes .choice__input:checked + .choice__label .choice__visual {
+  transform: translateY(-6px);
+  filter: saturate(1.05) brightness(1.05);
+}
+
+.choice__options--scenes .choice__input:checked + .choice__label .scene__outline {
+  stroke-dashoffset: 0;
+}
+
+.choice__options--scenes .choice__input:checked + .choice__label .choice__title {
+  color: var(--champagne);
+}
+
+/* Dim the others once a choice is made, so the selection reads clearly. */
+.choice__options--scenes:has(.choice__input:checked) .choice__input:not(:checked) + .choice__label .choice__visual {
+  opacity: 0.55;
+}
+
+.choice__options--scenes:has(.choice__input:checked) .choice__input:not(:checked) + .choice__label:hover .choice__visual {
+  opacity: 1;
+}
+
+.choice__options--scenes .choice__input:focus-visible + .choice__label {
+  outline: none;
+}
+
+.choice__options--scenes .choice__input:focus-visible + .choice__label .scene__frame {
+  stroke: var(--ivory);
+  stroke-width: 2;
+}
+
+.choice__options--scenes .choice__input:focus-visible + .choice__label .choice__title {
+  text-decoration: underline;
+  text-decoration-color: var(--champagne);
+  text-underline-offset: 5px;
+}
+
+.field--invalid .choice__options--scenes .choice__label {
+  border: 0;
+}
+
+.field--invalid .choice__options--scenes .scene__frame {
+  stroke: rgb(199 124 112 / 0.7);
+}
+
+/* ---- Mood choices (atmosphere) ----------------------------------------- */
+
+.choice__options--moods {
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.5rem 1.5rem;
+}
+
+.choice__options--moods .choice__label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0.25rem;
+  border: 0;
+  border-bottom: 1px solid rgb(245 235 221 / 0.08);
+  border-radius: 0;
+  background: none;
+}
+
+.choice__options--moods .choice__visual {
+  grid-row: 1 / span 2;
+}
+
+.choice__options--moods .choice__title {
+  font: 400 1.25rem/1.15 var(--font-display);
+  color: var(--ivory);
+}
+
+.mood-orb {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition:
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.6s ease;
+}
+
+[data-value='elegant'] .mood-orb {
+  background: radial-gradient(circle at 35% 30%, #f3dfb6, #b8915a 55%, #4a3a22);
+}
+
+[data-value='intimate'] .mood-orb {
+  background: radial-gradient(circle at 35% 30%, #ffd09a, #c2662f 55%, #4a2412);
+}
+
+[data-value='festive'] .mood-orb {
+  background: radial-gradient(circle at 35% 30%, #f6c6cf, #b26a82 50%, #3e2a4a);
+}
+
+[data-value='relaxed'] .mood-orb {
+  background: radial-gradient(circle at 35% 30%, #dbe6d5, #8fa489 55%, #34402f);
+}
+
+[data-value='traditional'] .mood-orb {
+  background: radial-gradient(circle at 35% 30%, #e9b48a, #9c3a2c 55%, #3a120d);
+}
+
+.choice__options--moods .choice__label:hover .mood-orb {
+  transform: scale(1.08);
+}
+
+.choice__options--moods .choice__input:checked + .choice__label {
+  background: none;
+  border-bottom-color: var(--champagne);
+}
+
+.choice__options--moods .choice__input:checked + .choice__label .mood-orb {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 4px var(--champagne),
+    0 0 22px rgb(214 184 135 / 0.35);
+}
+
+.choice__options--moods .choice__input:checked + .choice__label .choice__title {
+  color: var(--champagne);
+}
+
+@media (max-width: 640px) {
+  .choice__options--scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+  }
+
+  .choice__options--scenes .choice__visual {
+    max-width: 7.5rem;
+  }
+
+  .choice__options--moods {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene__flame,
+  .scene__twinkle,
+  .scene__halo,
+  .scene__drift,
+  .scene__float,
+  .scene__rise {
+    animation: none;
+  }
+
+  .scene__dot {
+    animation: none;
+    opacity: 0.9;
+  }
+
+  .scene__outline,
+  .scene__content,
+  .scene__glow,
+  .choice__visual,
+  .mood-orb,
+  .chapters__fill,
+  .chapters__bead,
+  .preview__mood {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,560 @@
+/* --------------------------------------------------------------------------
+ * Guest Gallery — portraits first, relationships on demand.
+ * ----------------------------------------------------------------------- */
+
+.gallery {
+  --px: 0;
+  --py: 0;
+  position: relative;
+  isolation: isolate;
+  padding: 3rem 0 5rem;
+  min-height: 24rem;
+}
+
+/* Ambient light pools; the only parallax layer. */
+.gallery__ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gallery__ambient span {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hue) 55%, transparent), transparent);
+  opacity: 0.22;
+  filter: blur(30px);
+  translate: calc(var(--px) * (18px + var(--i) * 8px)) calc(var(--py) * (14px + var(--i) * 6px));
+  transition: translate 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gallery__ambient span:nth-child(1) { left: -8%; top: 2%; }
+.gallery__ambient span:nth-child(2) { right: -10%; top: 18%; }
+.gallery__ambient span:nth-child(3) { left: 22%; bottom: -12%; }
+.gallery__ambient span:nth-child(4) { right: 14%; bottom: 8%; }
+
+/* Threads sit behind portraits. */
+.gallery__threads {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.thread path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.thread circle {
+  opacity: 0;
+  animation: thread-dot 0.5s 0.7s ease-out forwards;
+}
+
+.thread[data-kind='prefer'] path,
+.thread[data-kind='mutual'] path {
+  stroke: var(--champagne);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 4px rgb(214 184 135 / 0.45));
+  animation: thread-draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.thread[data-kind='mutual'] path {
+  stroke-width: 2.2;
+}
+
+.thread[data-kind='prefer'] circle,
+.thread[data-kind='mutual'] circle {
+  fill: var(--champagne);
+}
+
+.thread[data-kind='apart'] path {
+  stroke: var(--conflict);
+  stroke-dasharray: 0.018 0.018;
+  opacity: 0;
+  animation: thread-fade 0.7s 0.1s ease-out forwards;
+}
+
+.thread[data-kind='apart'] circle {
+  fill: var(--conflict);
+}
+
+.thread[data-kind='household'] path {
+  stroke: rgb(245 235 221 / 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: thread-draw 0.8s ease-out forwards;
+}
+
+.thread[data-kind='household'] circle {
+  display: none;
+}
+
+.thread[data-kind='preview'] path {
+  stroke: var(--ivory);
+  stroke-dasharray: 0.02 0.02;
+  opacity: 0.7;
+}
+
+.thread[data-kind='preview'] circle {
+  fill: var(--ivory);
+  opacity: 0.8;
+  animation: none;
+}
+
+@keyframes thread-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes thread-fade {
+  to { opacity: 0.9; }
+}
+
+@keyframes thread-dot {
+  to { opacity: 1; }
+}
+
+/* Flow -------------------------------------------------------------------- */
+
+.gallery__flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3.6rem 2.8rem;
+  margin: 0;
+  padding: 0 clamp(0.5rem, 2vw, 2rem);
+  list-style: none;
+}
+
+.gallery__item {
+  margin-top: var(--lift, 0);
+  transition: opacity 0.5s ease;
+}
+
+/* Portrait card ------------------------------------------------------------ */
+
+.portrait {
+  --w: 9.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  width: var(--w);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: opacity 0.5s ease, filter 0.5s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portrait[data-size='sm'] { --w: 8.25rem; }
+.portrait[data-size='lg'] { --w: 11rem; }
+.portrait[data-size='xs'] { --w: 6.25rem; }
+
+.portrait:focus-visible {
+  outline: none;
+}
+
+.portrait__frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 999px 999px 10px 10px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(245 235 221 / 0.1),
+    0 18px 40px -18px rgb(0 0 0 / 0.75);
+  transition: box-shadow 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portrait__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+}
+
+.portrait:hover .portrait__frame,
+.portrait:focus-visible .portrait__frame {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 1px rgb(214 184 135 / 0.55),
+    0 26px 50px -20px rgb(0 0 0 / 0.85);
+}
+
+.portrait:hover .portrait__art,
+.portrait:focus-visible .portrait__art {
+  transform: scale(1.035);
+}
+
+.portrait:focus-visible .portrait__frame {
+  outline: 2px solid var(--champagne);
+  outline-offset: 4px;
+}
+
+/* Hover / focus reveal strip */
+.portrait__reveal {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1.6rem 0.6rem 0.65rem;
+  background: linear-gradient(transparent, rgb(10 11 12 / 0.86));
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  color: var(--ivory);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.portrait__reveal span:first-child {
+  color: var(--champagne);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.6rem;
+}
+
+.portrait:hover .portrait__reveal,
+.portrait:focus-visible .portrait__reveal {
+  opacity: 1;
+  transform: none;
+}
+
+.portrait[data-size='xs'] .portrait__reveal {
+  display: none;
+}
+
+.portrait__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  max-width: 100%;
+}
+
+.portrait__name {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ivory);
+  overflow-wrap: anywhere;
+}
+
+.portrait__rsvp {
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(245 235 221 / 0.5);
+}
+
+.portrait[data-rsvp='confirmed'] .portrait__rsvp { color: var(--sage); }
+.portrait[data-rsvp='declined'] .portrait__rsvp { color: rgb(199 124 112 / 0.85); }
+
+.portrait[data-rsvp='declined'] .portrait__art {
+  filter: grayscale(0.75) brightness(0.8);
+}
+
+/* Focus states ------------------------------------------------------------- */
+
+.portrait[data-state='selected'] .portrait__frame {
+  box-shadow:
+    0 0 0 2px var(--champagne),
+    0 0 0 7px rgb(214 184 135 / 0.14),
+    0 30px 60px -22px rgb(0 0 0 / 0.9);
+  transform: translateY(-6px) scale(1.04);
+}
+
+.portrait[data-state='selected'] .portrait__name {
+  color: var(--champagne);
+}
+
+.portrait[data-state='prefer'] .portrait__frame,
+.portrait[data-state='target'] .portrait__frame {
+  box-shadow:
+    0 0 0 1.5px rgb(214 184 135 / 0.8),
+    0 22px 46px -20px rgb(0 0 0 / 0.8);
+}
+
+.portrait[data-state='apart'] .portrait__frame {
+  box-shadow:
+    0 0 0 1.5px var(--conflict),
+    0 22px 46px -20px rgb(0 0 0 / 0.8);
+}
+
+.portrait[data-state='household'] .portrait__frame,
+.portrait[data-state='member'] .portrait__frame {
+  box-shadow:
+    0 0 0 1.5px rgb(245 235 221 / 0.55),
+    0 22px 46px -20px rgb(0 0 0 / 0.8);
+}
+
+.portrait[data-state='dim'],
+.portrait[data-state='muted'] {
+  opacity: 0.32;
+  filter: saturate(0.4);
+}
+
+.portrait[data-state='dim']:hover,
+.portrait[data-state='dim']:focus-visible,
+.portrait[data-state='candidate']:hover {
+  opacity: 0.85;
+  filter: none;
+}
+
+.portrait[data-state='invalid'] {
+  opacity: 0.18;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.portrait[data-state='candidate'] .portrait__frame {
+  box-shadow:
+    0 0 0 1px rgb(245 235 221 / 0.3),
+    0 18px 40px -18px rgb(0 0 0 / 0.75);
+}
+
+/* Household collections ---------------------------------------------------- */
+
+.collection {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.6rem 1.6rem 1.1rem;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--hue) 22%, transparent), transparent 70%);
+  transition: background 0.5s ease, opacity 0.5s ease;
+}
+
+.collection::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--hue) 40%, rgb(245 235 221 / 0.08));
+  border-radius: inherit;
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.4s ease, border-color 0.4s ease;
+}
+
+.collection[data-selected]::before {
+  border-color: var(--champagne);
+  opacity: 0.9;
+}
+
+.collection[data-dim] .collection__caption {
+  opacity: 0.4;
+}
+
+.collection__portraits {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.collection__member:nth-child(even) {
+  margin-top: 1.4rem;
+}
+
+/* Collapsed: an overlapping fanned group. */
+.collection[data-collapsed] .collection__portraits {
+  gap: 0;
+}
+
+.collection[data-collapsed] .collection__member {
+  margin-top: 0;
+  margin-left: -2.2rem;
+  rotate: calc((var(--k) - (var(--n) - 1) / 2) * 5deg);
+}
+
+.collection[data-collapsed] .collection__member:first-child {
+  margin-left: 0;
+}
+
+.collection[data-collapsed] .portrait__frame {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 14px 30px -14px rgb(0 0 0 / 0.85);
+}
+
+.collection__ribbon {
+  width: 72%;
+  height: 12px;
+  margin-top: 0.8rem;
+  overflow: visible;
+}
+
+.collection__ribbon path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--hue) 50%, var(--champagne));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+
+.collection__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2rem 0.8rem;
+  margin-top: 0.5rem;
+  transition: opacity 0.4s ease;
+}
+
+.collection__name {
+  padding: 0.15rem 0.35rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ivory);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-style: italic;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.collection__name:hover,
+.collection__name[aria-pressed='true'] {
+  color: var(--champagne);
+}
+
+.collection__meta {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(245 235 221 / 0.5);
+}
+
+.collection__meta em {
+  font-style: normal;
+  color: var(--champagne);
+}
+
+.collection__toggle {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgb(245 235 221 / 0.18);
+  border-radius: 999px;
+  background: none;
+  color: rgb(245 235 221 / 0.75);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+.collection__toggle:hover {
+  border-color: var(--champagne);
+  color: var(--champagne);
+}
+
+/* Small screens ------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  .gallery {
+    padding: 1.5rem 0 3rem;
+  }
+
+  .gallery__flow {
+    gap: 2.2rem 1.1rem;
+    padding: 0;
+  }
+
+  .gallery__item {
+    margin-top: calc(var(--lift, 0) * 0.35);
+  }
+
+  .portrait { --w: 8rem; }
+  .portrait[data-size='sm'] { --w: 7.25rem; }
+  .portrait[data-size='lg'] { --w: 8.75rem; }
+  .portrait[data-size='xs'] { --w: 5rem; }
+
+  .portrait__name {
+    font-size: 1.05rem;
+  }
+
+  .collection {
+    width: 100%;
+    padding: 1.2rem 0.6rem 0.9rem;
+  }
+
+  .collection__portraits {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .collection__portraits .portrait[data-size='md'] { --w: 6.5rem; }
+
+  .collection__member:nth-child(even) {
+    margin-top: 0.8rem;
+  }
+
+  .collection[data-collapsed] .collection__portraits {
+    flex-wrap: nowrap;
+  }
+
+  .collection[data-collapsed] .collection__member {
+    margin-left: -1.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery__ambient span {
+    translate: none;
+  }
+
+  .thread path,
+  .thread circle {
+    animation: none !important;
+  }
+
+  .thread[data-kind] path {
+    stroke-dashoffset: 0;
+  }
+
+  .thread[data-kind] circle {
+    opacity: 1;
+  }
+
+  .thread[data-kind='apart'] path {
+    opacity: 0.9;
+  }
+
+  .portrait__frame,
+  .portrait__art,
+  .portrait {
+    transition: none;
+  }
+
+  .portrait:hover .portrait__art {
+    transform: none;
+  }
+}
+
+.portrait__mount {
+  display: block;
+  width: 100%;
+}

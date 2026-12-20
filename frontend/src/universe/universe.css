@@ -1,0 +1,340 @@
+/* --------------------------------------------------------------------------
+ * Guest Universe renderers: spatial labels, hover preview, chart (SVG) view.
+ * ----------------------------------------------------------------------- */
+
+.su-html,
+.su-html * {
+  pointer-events: none !important;
+}
+
+.su-canvas {
+  position: absolute !important;
+  inset: 0;
+  touch-action: none;
+}
+
+/* Name labels float just above each guest. */
+.su-label {
+  display: block;
+  padding: 0.1rem 0.45rem;
+  font: 500 0.78rem/1.2 var(--font-ui);
+  letter-spacing: 0.01em;
+  color: rgb(245 235 221 / 0.82);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(8 9 10 / 0.95), 0 0 2px rgb(8 9 10 / 0.9);
+  transform: translateY(-0.4rem);
+  transition: color 0.3s ease, opacity 0.3s ease;
+  user-select: none;
+}
+
+.su-label[data-state='selected'],
+.su-label[data-state='target'] {
+  font: 500 1.15rem/1.1 var(--font-display);
+  color: #ffe7b8;
+  letter-spacing: 0.01em;
+}
+
+.su-label[data-state='prefer'] {
+  color: var(--champagne);
+}
+
+.su-label[data-state='apart'] {
+  color: #e2a397;
+}
+
+.su-household {
+  display: block;
+  font: 500 0.66rem/1.2 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(214 184 135 / 0.62);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(8 9 10 / 0.95);
+  transition: opacity 0.4s ease;
+  user-select: none;
+}
+
+.su-household[data-state='dim'] {
+  opacity: 0.25;
+}
+
+.su-household[data-state='active'] {
+  color: var(--champagne);
+}
+
+.su-household__rule {
+  color: rgb(245 235 221 / 0.45);
+  letter-spacing: 0.08em;
+  text-transform: none;
+  font-style: italic;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+}
+
+/* Compact identity preview on hover. */
+.su-preview {
+  position: relative;
+  min-width: 13rem;
+  max-width: 17rem;
+  padding: 0.85rem 1rem 0.9rem;
+  transform: translate(1.4rem, -50%);
+  background: linear-gradient(160deg, rgb(37 41 43 / 0.92), rgb(20 22 24 / 0.94));
+  border-left: 1px solid rgb(214 184 135 / 0.6);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(10px);
+  color: var(--ivory);
+  pointer-events: none;
+  animation: su-preview-in 0.22s ease-out both;
+}
+
+@keyframes su-preview-in {
+  from {
+    opacity: 0;
+    transform: translate(1rem, -50%);
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Chart view
+ * ---------------------------------------------------------------------- */
+
+.cu {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: default;
+}
+
+.cu[data-dragging] {
+  cursor: grabbing;
+}
+
+.cu__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cu__grid circle,
+.cu__grid line {
+  fill: none;
+  stroke: rgb(214 184 135 / 0.08);
+}
+
+.cu__grid circle[data-major] {
+  stroke: rgb(214 184 135 / 0.16);
+}
+
+.cu__cluster-ring {
+  fill: rgb(214 184 135 / 0.025);
+  stroke: rgb(245 235 221 / 0.28);
+  stroke-dasharray: 0.12 0.12;
+  transition: opacity 0.4s ease;
+}
+
+.cu__cluster[data-together] .cu__cluster-ring {
+  stroke: rgb(214 184 135 / 0.6);
+  stroke-dasharray: none;
+}
+
+.cu__cluster-inner {
+  fill: none;
+  stroke: rgb(214 184 135 / 0.28);
+}
+
+.cu__cluster-hit {
+  fill: none;
+  stroke: transparent;
+  cursor: grab;
+  pointer-events: stroke;
+}
+
+.cu__cluster-label {
+  fill: rgb(214 184 135 / 0.7);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.cu__cluster[data-state='dim'] {
+  opacity: 0.25;
+}
+
+.cu__cluster,
+.cu__link,
+.cu__node {
+  transition: opacity 0.4s ease;
+}
+
+.cu__link path {
+  fill: none;
+  stroke: var(--champagne);
+  opacity: 0.45;
+  transition: opacity 0.4s ease;
+}
+
+.cu__link[data-kind='mutual'] path {
+  opacity: 0.6;
+}
+
+.cu__link[data-kind*='apart'] path {
+  stroke: var(--conflict);
+  opacity: 0.6;
+}
+
+.cu__link[data-kind='preview-household'] path {
+  stroke: var(--ivory);
+}
+
+.cu__link[data-state='active'] path {
+  opacity: 1;
+}
+
+.cu__link[data-state='dim'] {
+  opacity: 0.08;
+}
+
+.cu__spark {
+  fill: #ffe7b8;
+}
+
+.cu__link[data-state='idle'] .cu__spark {
+  opacity: 0.5;
+}
+
+.cu__node {
+  cursor: pointer;
+}
+
+.cu__glow {
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+}
+
+.cu__core {
+  fill: #eed6a6;
+  transition: fill 0.3s ease;
+}
+
+.cu__ring {
+  fill: none;
+  stroke: #eed6a6;
+  opacity: 0.75;
+}
+
+.cu__node[data-rsvp='invited'] .cu__core,
+.cu__node[data-rsvp='invited'] .cu__ring {
+  fill: var(--ivory);
+  stroke: var(--ivory);
+}
+
+.cu__node[data-rsvp='invited'] .cu__core {
+  stroke: none;
+}
+
+.cu__node[data-rsvp='invited'] .cu__glow {
+  opacity: 0.35;
+}
+
+.cu__node[data-rsvp='declined'] .cu__core {
+  fill: #77716a;
+}
+
+.cu__node[data-rsvp='declined'] .cu__ring {
+  display: none;
+}
+
+.cu__node[data-rsvp='declined'] .cu__glow {
+  opacity: 0.1;
+}
+
+.cu__hit {
+  fill: transparent;
+}
+
+.cu__label {
+  fill: rgb(245 235 221 / 0.85);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #0d0f11;
+  stroke-width: 0.12;
+  pointer-events: none;
+}
+
+.cu__node[data-state='selected'] .cu__core,
+.cu__node[data-state='target'] .cu__core {
+  fill: #ffe7b8;
+}
+
+.cu__node[data-state='selected'] .cu__glow,
+.cu__node[data-state='target'] .cu__glow,
+.cu__node[data-hovered] .cu__glow {
+  opacity: 1;
+}
+
+.cu__node[data-state='selected'] .cu__label,
+.cu__node[data-state='target'] .cu__label {
+  fill: #ffe7b8;
+  font-family: var(--font-display);
+}
+
+.cu__node[data-state='prefer'] .cu__core {
+  fill: var(--champagne);
+}
+
+.cu__node[data-state='apart'] .cu__core,
+.cu__node[data-state='apart'] .cu__ring {
+  fill: var(--conflict);
+  stroke: var(--conflict);
+}
+
+.cu__node[data-state='apart'] .cu__ring {
+  fill: none;
+}
+
+.cu__node[data-state='apart'] .cu__label {
+  fill: #e2a397;
+}
+
+.cu__node[data-state='dim'] {
+  opacity: 0.3;
+}
+
+.cu__node[data-state='invalid'] {
+  opacity: 0.18;
+  cursor: not-allowed;
+}
+
+.cu__node[data-state='muted'] {
+  opacity: 0.14;
+}
+
+.cu__preview {
+  position: absolute;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-preview {
+    animation: none;
+  }
+}
+
+/* The spatial view owns its label layer (see SpatialUniverse). */
+.su-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.su-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
